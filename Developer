@@ -1,0 +1,138 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0,200,0,150)
+mainFrame.Position = UDim2.new(0,10,0,10)
+mainFrame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = ScreenGui
+local corner = Instance.new("UICorner", mainFrame)
+corner.CornerRadius = UDim.new(0,10)
+
+local function newButton(name,pos)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,180,0,30)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(70,70,70)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Text = name
+    btn.Parent = mainFrame
+    local c = Instance.new("UICorner",btn)
+    c.CornerRadius = UDim.new(0,10)
+    return btn
+end
+
+local function newBox(pos,ph)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(0,180,0,30)
+    box.Position = pos
+    box.BackgroundColor3 = Color3.fromRGB(70,70,70)
+    box.TextColor3 = Color3.new(1,1,1)
+    box.PlaceholderText = ph
+    box.Parent = mainFrame
+    local c = Instance.new("UICorner",box)
+    c.CornerRadius = UDim.new(0,10)
+    return box
+end
+
+local aimBtn = newButton("Aim Nearest",UDim2.new(0,10,0,10))
+local speedBox = newBox(UDim2.new(0,10,0,50),"WalkSpeed")
+local healBtn = newButton("Auto Heal",UDim2.new(0,10,0,90))
+
+local state = {aim=false, heal=false, speed=16}
+local lastPos = nil
+local healing = false
+
+local function setCharacter(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid")
+    Humanoid.WalkSpeed = state.speed
+    healing = false
+    lastPos = nil
+end
+
+setCharacter(Character)
+
+aimBtn.MouseButton1Click:Connect(function()
+    state.aim = not state.aim
+    aimBtn.Text = "Aim Nearest: "..tostring(state.aim)
+end)
+
+speedBox.FocusLost:Connect(function()
+    local v = tonumber(speedBox.Text)
+    if v then
+        state.speed = v
+        if Humanoid then
+            Humanoid.WalkSpeed = v
+        end
+    end
+end)
+
+healBtn.MouseButton1Click:Connect(function()
+    state.heal = not state.heal
+    healBtn.Text = "Auto Heal: "..tostring(state.heal)
+end)
+
+local function autoAttack()
+    local tool = Character and Character:FindFirstChildOfClass("Tool")
+    if tool and tool:FindFirstChild("Handle") then
+        pcall(function()
+            tool:Activate()
+        end)
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if not Character or not Character:FindFirstChild("HumanoidRootPart") or not Humanoid then
+            continue
+        end
+
+        if state.aim and Humanoid.Health>0 and Humanoid.FloorMaterial~=Enum.Material.Air then
+            local nearest,dist
+            for _,plr in pairs(Players:GetPlayers()) do
+                if plr~=LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    local d = (plr.Character.HumanoidRootPart.Position - Character.HumanoidRootPart.Position).Magnitude
+                    if not dist or d<dist then
+                        dist = d
+                        nearest = plr
+                    end
+                end
+            end
+            if nearest then
+                Character.HumanoidRootPart.CFrame = CFrame.new(
+                    Character.HumanoidRootPart.Position,
+                    Vector3.new(nearest.Character.HumanoidRootPart.Position.X,Character.HumanoidRootPart.Position.Y,nearest.Character.HumanoidRootPart.Position.Z)
+                )
+                autoAttack()
+            end
+        end
+
+        if state.heal and Humanoid then
+            if Humanoid.Health<Humanoid.MaxHealth*0.5 and not healing then
+                healing = true
+                lastPos = Character.HumanoidRootPart.CFrame
+                Character.HumanoidRootPart.CFrame = CFrame.new(-63,239,46)
+                Humanoid.WalkSpeed = 0
+            elseif healing and Humanoid.Health==Humanoid.MaxHealth then
+                healing = false
+                if lastPos then
+                    Character.HumanoidRootPart.CFrame = lastPos
+                end
+                Humanoid.WalkSpeed = state.speed
+            end
+        end
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(setCharacter)
+
+print("Script BY Me?")
